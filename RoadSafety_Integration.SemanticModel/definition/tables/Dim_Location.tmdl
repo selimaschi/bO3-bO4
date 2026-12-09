@@ -1,0 +1,77 @@
+table Dim_Location
+	lineageTag: c062265c-203a-49b9-a56b-4bb57e923a4a
+
+	column location_key
+		dataType: int64
+		formatString: 0
+		lineageTag: f07aa407-4895-479a-9fff-143aca5116c3
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column lsoa_of_accident_location
+		dataType: string
+		lineageTag: c809cab0-8880-4f0e-9525-307c503bf6b6
+		summarizeBy: none
+		sourceColumn: lsoa_of_accident_location
+
+		annotation SummarizationSetBy = Automatic
+
+	column local_authority_ons_district
+		dataType: string
+		lineageTag: 8c67175b-3fd6-4d3e-a5e8-9d88c96bbb57
+		summarizeBy: none
+		sourceColumn: local_authority_ons_district
+
+		annotation SummarizationSetBy = Automatic
+
+	column local_authority_highway_current
+		dataType: string
+		lineageTag: 0b1c80e5-f0aa-4f88-918e-54df72140b46
+		summarizeBy: none
+		sourceColumn: local_authority_highway_current
+
+		annotation SummarizationSetBy = Automatic
+
+	column police_force
+		dataType: string
+		lineageTag: cfc0a828-24e5-4ac9-bc8c-03130d0c5258
+		summarizeBy: none
+		sourceColumn: police_force
+
+		annotation SummarizationSetBy = Automatic
+
+	column urban_or_rural_area
+		dataType: string
+		lineageTag: dfb87d4c-624c-4278-9734-24e9e3f9755f
+		summarizeBy: none
+		sourceColumn: urban_or_rural_area
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Area Type' = SWITCH(TRIM(Dim_Location[urban_or_rural_area]),"1","Urban","2","Rural","Unallocated")
+		lineageTag: 9f8adf2e-a1e9-43b3-99b3-2c26a10564a7
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column area_type = SWITCH(VALUE(Dim_Location[urban_or_rural_area]),1,"Urban",2,"Rural","Unallocated")
+		dataType: string
+		lineageTag: afffb8fc-5698-4f18-b3d3-7dec7373ef86
+
+	column police_force_name = SWITCH(VALUE(Dim_Location[police_force]),1,"Metropolitan Police",3,"Cumbria",4,"Lancashire",5,"Merseyside",6,"Greater Manchester",7,"Cheshire",10,"Northumbria",11,"Durham",12,"North Yorkshire",13,"West Yorkshire",14,"South Yorkshire",16,"Humberside",17,"Cleveland",20,"West Midlands",21,"Staffordshire",22,"West Mercia",23,"Warwickshire",30,"Derbyshire",31,"Nottinghamshire",32,"Lincolnshire",33,"Leicestershire",34,"Northamptonshire",35,"Cambridgeshire",36,"Norfolk",37,"Suffolk",40,"Bedfordshire",41,"Hertfordshire",42,"Essex",43,"Thames Valley",44,"Hampshire",45,"Surrey",46,"Kent",47,"Sussex",48,"City of London",50,"Devon and Cornwall",52,"Avon and Somerset",53,"Gloucestershire",54,"Wiltshire",55,"Dorset",60,"North Wales",61,"Gwent",62,"South Wales",63,"Dyfed-Powys",91,"Scotland",92,"Scotland",93,"Scotland",94,"Scotland",95,"Scotland",96,"Scotland",97,"Scotland",98,"Scotland",99,"Scotland","Other")
+		dataType: string
+		lineageTag: 9ed1fa48-6bb9-48d6-bf92-38769f8dbb45
+
+	partition Dim_Location = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("SELIM", "DW_RoadSafety"),
+				    dbo_Dim_Location = Source{[Schema="dbo",Item="Dim_Location"]}[Data]
+				in
+				    dbo_Dim_Location
+
+	annotation PBI_ResultType = Table
+

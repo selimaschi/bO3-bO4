@@ -1,0 +1,278 @@
+table Fact_Collision
+	lineageTag: d4f83328-2b88-46ab-a35e-ae2b32982691
+
+	measure 'Peak Month' = VAR t = TOPN(1, FILTER(VALUES(Dim_Date[month_name]), Dim_Date[month_name] & "" <> "Unknown"), [Collisions], DESC) RETURN MAXX(t, Dim_Date[month_name] & " - " & FORMAT([Collisions], "#,0"))
+		lineageTag: 792ef017-cf4e-4cbb-9602-8e326fd6a7e9
+
+	measure 'Peak Hour' = VAR t = TOPN(1, VALUES(Dim_Time[hour]), [Adjusted KSI], DESC) RETURN MAXX(t, FORMAT(Dim_Time[hour], "00") & ":00 - " & FORMAT([Adjusted KSI], "#,0"))
+		lineageTag: 3b2caee4-2023-4a20-bf3c-839a77a84a77
+
+	measure 'Top Road Class' = VAR t = TOPN(1, FILTER(VALUES(Dim_Road[road_class_label]), Dim_Road[road_class_label] & "" <> "Unknown"), [Adjusted KSI], DESC) RETURN MAXX(t, Dim_Road[road_class_label] & " - " & FORMAT([Adjusted KSI], "#,0"))
+		lineageTag: cac6d0db-8b7b-4799-96f2-ce85f2321172
+
+	measure 'Worst Light' = VAR t = TOPN(1, FILTER(VALUES(Dim_Conditions[light_label]), Dim_Conditions[light_label] & "" <> "Unknown"), [Casualty Severity Rate], DESC) RETURN SUBSTITUTE(SUBSTITUTE(MAXX(t, Dim_Conditions[light_label] & " - " & FORMAT([Casualty Severity Rate], "0.0%")), "Darkness - ", "Dark, "), "Flood over", "Flood >")
+		lineageTag: 85b5131d-5de9-4593-a790-353725c9fbbf
+
+	measure 'Worst Surface' = VAR t = TOPN(1, FILTER(VALUES(Dim_Conditions[surface_label]), Dim_Conditions[surface_label] & "" <> "Unknown"), [Casualty Severity Rate], DESC) RETURN SUBSTITUTE(SUBSTITUTE(MAXX(t, Dim_Conditions[surface_label] & " - " & FORMAT([Casualty Severity Rate], "0.0%")), "Darkness - ", "Dark, "), "Flood over", "Flood >")
+		lineageTag: 18f674bc-3a81-4e0f-a5af-6b07d8acf328
+
+	measure 'Top Area' = VAR t = TOPN(1, FILTER(VALUES(Dim_Location[area_type]), Dim_Location[area_type] & "" <> "Unknown"), [Adjusted KSI], DESC) RETURN MAXX(t, Dim_Location[area_type] & " - " & FORMAT([Adjusted KSI], "#,0"))
+		lineageTag: 44692b8d-6772-4f00-90a4-66fdec3f343f
+
+	measure 'Narrative Overview' = "• Latest year " & MAX(Dim_Date[year]) & ": adjusted KSI " & FORMAT([KSI YoY %], "+0.0%;-0.0%") & ", collisions " & FORMAT([Collisions YoY %], "+0.0%;-0.0%") & " vs prior year." & UNICHAR(10) & "• Severity rate: " & FORMAT([Casualty Severity Rate], "0.0%") & " of casualties are KSI." & UNICHAR(10) & "• Action: plan emergency resources around " & [Peak Month]
+		lineageTag: 98e30ac9-087a-40ac-9fc7-b492bcae821a
+
+	measure 'Narrative Severity' = "• KSI peak hour: " & [Peak Hour] & UNICHAR(10) & "• Road class with most KSI: " & [Top Road Class] & UNICHAR(10) & "• Action: plan patrol and ambulance cover for peaks."
+		lineageTag: ad36c71c-8ad8-48d1-b208-ce7ca34daf7c
+
+	measure 'Narrative Drivers' = "• Most severe light condition: " & [Worst Light] & UNICHAR(10) & "• Most severe road surface: " & [Worst Surface] & UNICHAR(10) & "• Action: target campaigns here (not proof of cause)."
+		lineageTag: 5d2de572-866d-4a63-8dbf-b7d09345269f
+
+	measure 'Narrative YoY' = "• " & MAX(Dim_Date[year]) & " vs " & (MAX(Dim_Date[year]) - 1) & ": collisions " & FORMAT([Collisions YoY %], "+0.0%;-0.0%") & ", adjusted KSI " & FORMAT([KSI YoY %], "+0.0%;-0.0%") & "." & UNICHAR(10) & "• Action: compare monthly changes before setting budgets."
+		lineageTag: 9e10b637-5362-417b-a326-dd8bc74268be
+
+	measure 'Narrative Forecast' = "• SARIMA with COVID dummy; data ends Dec 2024, so the horizon is Jan-Dec 2025 (already past)." & UNICHAR(10) & "• Refresh with current data before planning. MAPE below 10% is the proposed target."
+		lineageTag: a19aa30e-97d3-4029-9f03-ddfd75178f1a
+
+	measure Collisions = SUM(Fact_Collision[collision_count])
+		formatString: #,0
+		lineageTag: 7e730d51-1c86-41cb-975b-43c528ef4208
+
+	measure Casualties = SUM(Fact_Casualty[casualty_count])
+		formatString: #,0
+		lineageTag: 0e2047b3-2bcf-4b12-96cc-087b42c9e568
+
+	measure Fatalities = CALCULATE(SUM(Fact_Casualty[casualty_count]), Dim_Severity[severity_label]="Fatal")
+		formatString: #,0
+		lineageTag: 4d9aad4d-31b2-48cb-ad2e-2bcff40578d0
+
+	measure 'Adjusted KSI' = [Fatalities] + SUM(Fact_Casualty[casualty_adjusted_severity_serious])
+		formatString: #,0
+		lineageTag: edef49e7-8818-45a4-b9e6-029fee21d4a0
+
+	measure 'Casualty Severity Rate' = DIVIDE([Adjusted KSI], [Casualties])
+		formatString: 0.0%
+		lineageTag: 1ae92108-59ae-474f-9537-0d8f666403c7
+
+	measure 'KSI Previous Year' = CALCULATE([Adjusted KSI], FILTER(ALL(Dim_Date[year]), Dim_Date[year]=MAX(Dim_Date[year])-1))
+		formatString: #,0
+		lineageTag: 5339b0ff-8078-4ecd-b5a5-0763598624d6
+
+	measure 'KSI YoY %' = VAR cur = CALCULATE([Adjusted KSI], FILTER(ALL(Dim_Date[year]), Dim_Date[year]=MAX(Dim_Date[year]))) VAR prev = [KSI Previous Year] RETURN IF(prev=0 || ISBLANK(prev), BLANK(), DIVIDE(cur-prev, prev))
+		formatString: +0.0%;-0.0%
+		lineageTag: 580fe24c-d1c6-4b83-a262-5712238c0754
+
+	measure 'Collisions Previous Year' = CALCULATE([Collisions], FILTER(ALL(Dim_Date[year]), Dim_Date[year]=MAX(Dim_Date[year])-1))
+		formatString: #,0
+		lineageTag: 32130ed8-36d3-4452-8dbd-4f5eab370bde
+
+	measure 'Collisions YoY %' = VAR cur = CALCULATE([Collisions], FILTER(ALL(Dim_Date[year]), Dim_Date[year]=MAX(Dim_Date[year]))) VAR prev = [Collisions Previous Year] RETURN IF(prev=0 || ISBLANK(prev), BLANK(), DIVIDE(cur-prev, prev))
+		formatString: +0.0%;-0.0%
+		lineageTag: 90984d5a-a358-445b-af60-d20794670977
+
+	measure 'Fatal Share' = DIVIDE([Fatalities],[Casualties])
+		formatString: 0.00%
+		lineageTag: 96ed91c1-2847-4343-bb56-cba84d6ced1f
+
+	measure 'KSI per Day' = DIVIDE([Adjusted KSI], DISTINCTCOUNT(Dim_Date[full_date]))
+		formatString: 0.0
+		lineageTag: f40554b5-a770-46f5-be73-d76990fe2e22
+
+	measure 'Casualties per Collision' = DIVIDE([Casualties],[Collisions])
+		formatString: 0.00
+		lineageTag: 36f4a8cb-ce54-4df7-b5c4-713f39c5d0b3
+
+	measure 'Night Share' = DIVIDE(CALCULATE([Collisions], FILTER(VALUES(Dim_Conditions[light_label]), LEFT(Dim_Conditions[light_label], 8) = "Darkness")), [Collisions])
+		formatString: 0.0%
+		lineageTag: ccae8bec-000f-4d77-adac-d21b61a38c77
+
+	measure 'Wet Road Share' = DIVIDE(CALCULATE([Collisions], KEEPFILTERS(Dim_Conditions[surface_label] = "Wet or damp")), [Collisions])
+		formatString: 0.0%
+		lineageTag: f89d9b48-1231-413b-a420-c846f533b0c5
+
+	measure 'KSI 3M Moving Avg' = VAR m = MAX(Dim_Date[month_start]) RETURN DIVIDE(CALCULATE([Adjusted KSI], REMOVEFILTERS(Dim_Date), Dim_Date[month_start] > EDATE(m, -3), Dim_Date[month_start] <= m), 3)
+		formatString: #,0.0
+		lineageTag: 5e664ce1-660f-40ad-9b9b-ac1f0bebc0b9
+
+	measure 'KSI YoY Label' = IF(ISBLANK([KSI YoY %]), "n/a", FORMAT([KSI YoY %], "+0.0%;-0.0%"))
+		lineageTag: 172516d8-35f7-4c4e-a6e8-a4a86b4f4c9e
+
+	measure 'KSI vs Same Month LY %' = VAR y = MAX(Dim_Date[year]) VAR cur = CALCULATE([Adjusted KSI], Dim_Date[year] = y) VAR prev = CALCULATE([Adjusted KSI], REMOVEFILTERS(Dim_Date[year]), Dim_Date[year] = y - 1) RETURN IF(prev > 0, DIVIDE(cur - prev, prev))
+		formatString: +0.0%;-0.0%
+		lineageTag: b8bab479-10ad-44b4-a4f5-a2e25f00782b
+
+	measure 'Collisions vs Same Month LY %' = VAR y = MAX(Dim_Date[year]) VAR cur = CALCULATE([Collisions], Dim_Date[year] = y) VAR prev = CALCULATE([Collisions], REMOVEFILTERS(Dim_Date[year]), Dim_Date[year] = y - 1) RETURN IF(prev > 0, DIVIDE(cur - prev, prev))
+		formatString: +0.0%;-0.0%
+		lineageTag: 45785a2c-a157-4118-9ca4-6c419b86dd68
+
+	measure 'Serious (adjusted)' = SUM(Fact_Casualty[casualty_adjusted_severity_serious])
+		formatString: #,0
+		lineageTag: a420f256-7b77-4068-9292-81f511dd2ee5
+
+	column collision_index
+		dataType: string
+		lineageTag: 8ea8f4e0-60ae-41ea-a65b-f766cd40e00b
+		summarizeBy: none
+		sourceColumn: collision_index
+
+		annotation SummarizationSetBy = Automatic
+
+	column time_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 9860faf9-c504-4071-bd4b-c3382983c498
+		summarizeBy: none
+		sourceColumn: time_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 54d4cb10-205f-47ae-9500-69810dee51e0
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 390cdf72-ef04-4c77-a6b2-6e72699ccfc8
+		summarizeBy: none
+		sourceColumn: road_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column conditions_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 69279b3c-13d4-43b3-8115-8a137a570456
+		summarizeBy: none
+		sourceColumn: conditions_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column severity_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 289a0d21-cef6-45df-b819-da1cd48bbc81
+		summarizeBy: none
+		sourceColumn: severity_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column collision_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 8044311a-eb31-49ab-aa4d-4e53259f5b02
+		summarizeBy: sum
+		sourceColumn: collision_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column number_of_vehicles
+		dataType: int64
+		formatString: 0
+		lineageTag: d3590777-ce29-48f9-bf67-c05eff395706
+		summarizeBy: sum
+		sourceColumn: number_of_vehicles
+
+		annotation SummarizationSetBy = Automatic
+
+	column number_of_casualties
+		dataType: int64
+		formatString: 0
+		lineageTag: 7bc74806-5934-4aa8-b633-0dcbee4d3074
+		summarizeBy: sum
+		sourceColumn: number_of_casualties
+
+		annotation SummarizationSetBy = Automatic
+
+	column collision_adjusted_severity_serious
+		dataType: double
+		lineageTag: c2a0b02f-f115-4ee4-a664-8a9795f0df38
+		summarizeBy: sum
+		sourceColumn: collision_adjusted_severity_serious
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column collision_adjusted_severity_slight
+		dataType: double
+		lineageTag: 6f78c86c-7359-443c-a5ad-e172438ece40
+		summarizeBy: sum
+		sourceColumn: collision_adjusted_severity_slight
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column police_attended
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 83d37777-b61c-4408-9096-0c01d16c48cd
+		summarizeBy: none
+		sourceColumn: police_attended
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_covid_year
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: d27c3285-570c-4297-b695-ddce2e2026db
+		summarizeBy: none
+		sourceColumn: is_covid_year
+
+		annotation SummarizationSetBy = Automatic
+
+	column latitude
+		dataType: double
+		lineageTag: 26351678-3f6e-4359-b2d8-937de3a9f46d
+		summarizeBy: sum
+		sourceColumn: latitude
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column longitude
+		dataType: double
+		lineageTag: 320f1859-9984-4596-8fe6-3fb8f2620ffa
+		summarizeBy: sum
+		sourceColumn: longitude
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column location_easting_osgr
+		dataType: int64
+		formatString: 0
+		lineageTag: 245f29c0-3761-4d57-91f5-6457d6698db4
+		summarizeBy: sum
+		sourceColumn: location_easting_osgr
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_northing_osgr
+		dataType: int64
+		formatString: 0
+		lineageTag: 908dd639-a47f-41c3-9e5d-7c18364c4d36
+		summarizeBy: sum
+		sourceColumn: location_northing_osgr
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Fact_Collision = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database("SELIM", "DW_RoadSafety"),
+				    dbo_Fact_Collision = Source{[Schema="dbo",Item="Fact_Collision"]}[Data]
+				in
+				    dbo_Fact_Collision
+
+	annotation PBI_ResultType = Table
+
